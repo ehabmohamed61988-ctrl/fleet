@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة أسطول السيارات</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#172033;--muted:#64748b;--line:#e5eaf1;--blue:#2457c5;--red:#b42318;--green:#16804a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}
+header{background:#14284b;color:white;padding:22px 5%;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:23px;margin:0 0 6px}.sub{color:#d5def0;font-size:13px}
+main{max-width:1200px;margin:22px auto;padding:0 16px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;cursor:pointer;font:inherit}
+button.secondary{background:#e8eefb;color:#193d88}button.danger{background:#fff0ef;color:var(--red)}button.gray{background:#eef1f5;color:#334155}
+button:hover{filter:brightness(.96)}.tab.active{background:#14284b;color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:18px}
+.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px}
+.card small{color:var(--muted)}.metric{font-size:27px;font-weight:bold;margin-top:9px}
+.panel{margin-bottom:16px}.panel h2{font-size:18px;margin:0 0 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.field{display:flex;flex-direction:column;gap:6px;min-width:150px;flex:1}
+label{font-size:13px;color:#475569}
+input,select,textarea{width:100%;padding:10px;border:1px solid #cfd8e5;border-radius:8px;background:white;font:inherit;color:var(--ink)}
+textarea{min-height:70px}
+table{width:100%;border-collapse:collapse;min-width:650px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}
+th{background:#f7f9fc;color:#475569} .tablewrap{overflow:auto}
+.muted{color:var(--muted);font-size:13px}.empty{padding:22px;text-align:center;color:var(--muted)}
+.hidden{display:none!important}.actions{display:flex;gap:6px;flex-wrap:wrap}
+.notice{background:#fff8e6;border:1px solid #f2dfaa;padding:12px;border-radius:9px;margin:12px 0;color:#75520b}
+.good{color:var(--green);font-weight:bold}.bad{color:var(--red);font-weight:bold}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
+@media(max-width:600px){header{padding:18px}h1{font-size:19px}.metric{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>إدارة أسطول السيارات</h1><div class="sub">متابعة 100 سيارة • السائقين • المصروفات • الصيانة • تغيير الزيت</div></div>
+ <div class="actions"><button class="secondary" onclick="backup()">نسخة احتياطية</button><button class="secondary" onclick="document.getElementById('restoreFile').click()">استعادة نسخة</button><input id="restoreFile" type="file" accept="application/json" hidden onchange="restore(event)"></div>
+</header>
+<main>
+<nav>
+ <button class="tab active" data-tab="dashboard">الرئيسية</button>
+ <button class="tab secondary" data-tab="cars">السيارات</button>
+ <button class="tab secondary" data-tab="drivers">السائقون</button>
+ <button class="tab secondary" data-tab="expenses">المصروفات</button>
+ <button class="tab secondary" data-tab="maintenance">الصيانة</button>
+ <button class="tab secondary" data-tab="oil">تغيير الزيت</button>
+ <button class="tab secondary" data-tab="reports">التقارير</button>
+</nav>
+
+<section id="dashboard">
+ <div class="cards">
+  <div class="card"><small>عدد السيارات المسجلة</small><div class="metric" id="mCars">0 / 100</div></div>
+  <div class="card"><small>السائقون المسجلون</small><div class="metric" id="mDrivers">0</div></div>
+  <div class="card"><small>إجمالي المصروفات</small><div class="metric" id="mExpenses">0 ج.م</div></div>
+  <div class="card"><small>عمليات الصيانة</small><div class="metric" id="mMaint">0</div></div>
+ </div>
+ <div class="panel"><h2>تنبيهات تغيير الزيت</h2><div id="oilAlerts" class="muted">لا توجد بيانات بعد.</div></div>
+ <div class="panel"><h2>آخر المصروفات</h2><div id="recentExpenses" class="tablewrap"></div></div>
+ <div class="notice">مهم: البيانات تُحفظ على نفس الكمبيوتر والمتصفح. اعمل نسخة احتياطية بانتظام من زر «نسخة احتياطية».</div>
+</section>
+
+<section id="cars" class="hidden">
+ <div class="panel"><h2>إضافة / تعديل سيارة</h2>
+  <form id="carForm" class="row">
+   <input type="hidden" id="carId">
+   <div class="field"><label>رقم السيارة / اللوحة *</label><input id="carPlate" required placeholder="مثال: س ص ع 1234"></div>
+   <div class="field"><label>الماركة والموديل</label><input id="carModel" placeholder="مثال: نيسان صني 2020"></div>
+   <div class="field"><label>السائق المسؤول</label><select id="carDriver"><option value="">بدون تعيين</option></select></div>
+   <div class="field"><label>قراءة العداد الحالية (كم)</label><input id="carOdometer" type="number" min="0"></div>
+   <button type="submit">حفظ السيارة</button><button type="button" class="gray" onclick="resetForm('carForm')">تفريغ</button>
+  </form><p class="muted">يمكنك تسجيل حتى 100 سيارة.</p>
+ </div>
+ <div class="panel"><h2>قائمة السيارات</h2><div id="carsTable" class="tablewrap"></div></div>
+</section>
+
+<section id="drivers" class="hidden">
+ <div class="panel"><h2>إضافة / تعديل سائق</h2>
+  <form id="driverForm" class="row">
+   <input type="hidden" id="driverId">
+   <div class="field"><label>اسم السائق *</label><input id="driverName" required></div>
+   <div class="field"><label>رقم الهاتف</label><input id="driverPhone" type="tel"></div>
+   <div class="field"><label>ملاحظات</label><input id="driverNotes"></div>
+   <button type="submit">حفظ السائق</button><button type="button" class="gray" onclick="resetForm('driverForm')">تفريغ</button>
+  </form></div>
+ <div class="panel"><h2>قائمة السائقين</h2><div id="driversTable" class="tablewrap"></div></div>
+</section>
+
+<section id="expenses" class="hidden">
+ <div class="panel"><h2>تسجيل مصروف</h2>
+  <form id="expenseForm" class="row">
+   <div class="field"><label>التاريخ *</label><input id="expDate" type="date" required></div>
+   <div class="field"><label>السيارة *</label><select id="expCar" required></select></div>
+   <div class="field"><label>نوع المصروف *</label><select id="expType"><option>وقود</option><option>زيت</option><option>قطع غيار</option><option>إصلاح</option><option>غسيل</option><option>رسوم / مخالفات</option><option>أخرى</option></select></div>
+   <div class="field"><label>المبلغ بالجنيه *</label><input id="expAmount" type="number" min="0" step=".01" required></div>
+   <div class="field"><label>العداد (كم)</label><input id="expOdo" type="number" min="0"></div>
+   <div class="field"><label>تفاصيل</label><input id="expNote"></div>
+   <button type="submit">إضافة المصروف</button>
+  </form></div>
+ <div class="panel"><h2>سجل المصروفات</h2><div id="expensesTable" class="tablewrap"></div></div>
+</section>
+
+<section id="maintenance" class="hidden">
+ <div class="panel"><h2>تسجيل صيانة</h2>
+  <form id="maintForm" class="row">
+   <div class="field"><label>التاريخ *</label><input id="maintDate" type="date" required></div>
+   <div class="field"><label>السيارة *</label><select id="maintCar" required></select></div>
+   <div class="field"><label>نوع الصيانة *</label><input id="maintType" required placeholder="مثال: تغيير تيل فرامل"></div>
+   <div class="field"><label>التكلفة بالجنيه</label><input id="maintCost" type="number" min="0" step=".01"></div>
+   <div class="field"><label>العداد (كم)</label><input id="maintOdo" type="number" min="0"></div>
+   <div class="field"><label>ملاحظات / الورشة</label><input id="maintNote"></div>
+   <button type="submit">حفظ الصيانة</button>
+  </form></div>
+ <div class="panel"><h2>سجل الصيانة</h2><div id="maintenanceTable" class="tablewrap"></div></div>
+</section>
+
+<section id="oil" class="hidden">
+ <div class="panel"><h2>تسجيل تغيير زيت</h2>
+  <form id="oilForm" class="row">
+   <div class="field"><label>السيارة *</label><select id="oilCar" required></select></div>
+   <div class="field"><label>تاريخ التغيير *</label><input id="oilDate" type="date" required></div>
+   <div class="field"><label>العداد وقت التغيير (كم) *</label><input id="oilOdo" type="number" min="0" required></div>
+   <div class="field"><label>التغيير القادم عند (كم) *</label><input id="oilNext" type="number" min="0" required></div>
+   <div class="field"><label>التكلفة بالجنيه</label><input id="oilCost" type="number" min="0" step=".01"></div>
+   <div class="field"><label>نوع الزيت / ملاحظات</label><input id="oilNote"></div>
+   <button type="submit">حفظ تغيير الزيت</button>
+  </form><p class="muted">أدخل قراءة العداد القادمة حسب توصية كتالوج السيارة أو مركز الصيانة.</p></div>
+ <div class="panel"><h2>مواعيد الزيت والتنبيهات</h2><div id="oilTable" class="tablewrap"></div></div>
+</section>
+
+<section id="reports" class="hidden">
+ <div class="panel"><h2>تقرير المصروفات</h2>
+  <div class="row"><div class="field"><label>من تاريخ</label><input type="date" id="reportFrom"></div><div class="field"><label>إلى تاريخ</label><input type="date" id="reportTo"></div><div class="field"><label>السيارة</label><select id="reportCar"><option value="">كل السيارات</option></select></div><button onclick="renderReport()">عرض التقرير</button><button class="secondary" onclick="window.print()">طباعة</button><button class="secondary" onclick="exportCSV()">تصدير CSV</button></div>
+  <div id="reportResult" style="margin-top:16px"></div>
+ </div>
+</section>
+<footer>إدارة أسطول السيارات — نسخة محلية للاستخدام على الكمبيوتر</footer>
+</main>
+<script>
+const KEY='fleet_manager_ar_v1';
+let db=load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{cars:[],drivers:[],expenses:[],maintenance:[],oil:[]}}catch(e){return {cars:[],drivers:[],expenses:[],maintenance:[],oil:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function money(n){return (Number(n)||0).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج.م'}
+function carName(id){let c=db.cars.find(x=>x.id===id);return c?c.plate:'—'}
+function getDriverName(id){let d=db.drivers.find(x=>x.id===id);return d?d.name:'—'}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function dateToday(){return new Date().toISOString().slice(0,10)}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(b.dataset.tab).classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});b.classList.add('active');b.classList.remove('secondary')}));
+function opts(id,withAll=false){let el=document.getElementById(id),v=el.value;el.innerHTML=(withAll?'<option value="">كل السيارات</option>':'<option value="">اختر السيارة</option>')+db.cars.map(c=>`<option value="${c.id}">${esc(c.plate)} — ${esc(c.model)}</option>`).join('');el.value=v}
+function driverOpts(){let el=document.getElementById('carDriver'),v=el.value;el.innerHTML='<option value="">بدون تعيين</option>'+db.drivers.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');el.value=v}
+function table(headers,rows){if(!rows.length)return '<div class="empty">لا توجد بيانات مسجلة.</div>';return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`}
+function actions(type,id){return `<div class="actions"><button class="secondary" onclick="editItem('${type}','${id}')">تعديل</button><button class="danger" onclick="delItem('${type}','${id}')">حذف</button></div>`}
+function renderCars(){document.getElementById('carsTable').innerHTML=table(['اللوحة','الموديل','السائق','العداد','إجراءات'],db.cars.map(c=>`<tr><td>${esc(c.plate)}</td><td>${esc(c.model)}</td><td>${esc(getDriverName(c.driver))}</td><td>${Number(c.odometer||0).toLocaleString('ar-EG')} كم</td><td>${actions('cars',c.id)}</td></tr>`))}
+function renderDrivers(){document.getElementById('driversTable').innerHTML=table(['الاسم','الهاتف','ملاحظات','إجراءات'],db.drivers.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.phone)}</td><td>${esc(d.notes)}</td><td>${actions('drivers',d.id)}</td></tr>`))}
+function renderExpenses(){let a=[...db.expenses].sort((x,y)=>y.date.localeCompare(x.date));document.getElementById('expensesTable').innerHTML=table(['التاريخ','السيارة','النوع','المبلغ','العداد','تفاصيل','إجراءات'],a.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(carName(x.car))}</td><td>${esc(x.type)}</td><td>${money(x.amount)}</td><td>${esc(x.odo)}</td><td>${esc(x.note)}</td><td>${actions('expenses',x.id)}</td></tr>`))}
+function renderMaintenance(){let a=[...db.maintenance].sort((x,y)=>y.date.localeCompare(x.date));document.getElementById('maintenanceTable').innerHTML=table(['التاريخ','السيارة','الصيانة','التكلفة','العداد','ملاحظات','إجراءات'],a.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(carName(x.car))}</td><td>${esc(x.type)}</td><td>${money(x.cost)}</td><td>${esc(x.odo)}</td><td>${esc(x.note)}</td><td>${actions('maintenance',x.id)}</td></tr>`))}
+function latestOil(car){return db.oil.filter(o=>o.car===car).sort((a,b)=>b.date.localeCompare(a.date))[0]}
+function oilStatus(o){let c=db.cars.find(c=>c.id===o.car),odo=Number(c?.odometer||o.odo),left=Number(o.next)-odo;return left<=0?`<span class="bad">مستحق / تجاوز الموعد</span>`:left<=1000?`<span class="bad">اقترب: متبقي ${left.toLocaleString('ar-EG')} كم</span>`:`<span class="good">متبقي ${left.toLocaleString('ar-EG')} كم</span>`}
+function renderOil(){let latest=db.cars.map(c=>latestOil(c.id)).filter(Boolean);document.getElementById('oilTable').innerHTML=table(['السيارة','آخر تغيير','عداد التغيير','الموعد القادم','الحالة','التكلفة','ملاحظات'],latest.map(o=>`<tr><td>${esc(carName(o.car))}</td><td>${esc(o.date)}</td><td>${esc(o.odo)}</td><td>${Number(o.next).toLocaleString('ar-EG')} كم</td><td>${oilStatus(o)}</td><td>${money(o.cost)}</td><td>${esc(o.note)}</td></tr>`))}
+function renderDashboard(){document.getElementById('mCars').textContent=db.cars.length+' / 100';document.getElementById('mDrivers').textContent=db.drivers.length;document.getElementById('mExpenses').textContent=money(db.expenses.reduce((s,x)=>s+Number(x.amount||0),0));document.getElementById('mMaint').textContent=db.maintenance.length;
+let alerts=db.cars.map(c=>({c,o:latestOil(c.id)})).filter(x=>x.o).map(({c,o})=>`<div style="padding:7px 0;border-bottom:1px solid #eee"><b>${esc(c.plate)}</b> — ${oilStatus(o)}</div>`).join('');document.getElementById('oilAlerts').innerHTML=alerts||'لا توجد سجلات تغيير زيت حتى الآن.';
+let recent=[...db.expenses].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);document.getElementById('recentExpenses').innerHTML=table(['التاريخ','السيارة','النوع','المبلغ'],recent.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(carName(x.car))}</td><td>${esc(x.type)}</td><td>${money(x.amount)}</td></tr>`))}
+function renderAll(){driverOpts();['expCar','maintCar','oilCar'].forEach(id=>opts(id));opts('reportCar',true);renderCars();renderDrivers();renderExpenses();renderMaintenance();renderOil();renderDashboard()}
+function resetForm(id){document.getElementById(id).reset();let h=document.querySelector(`#${id} input[type=hidden]`);if(h)h.value=''}
+document.getElementById('carForm').addEventListener('submit',e=>{e.preventDefault();let id=carId.value;if(!id&&db.cars.length>=100){alert('وصلت للحد الأقصى: 100 سيارة.');return}let x={id:id||uid(),plate:carPlate.value.trim(),model:carModel.value.trim(),driver:carDriver.value,odometer:Number(carOdometer.value||0)};let i=db.cars.findIndex(a=>a.id===id);if(i>=0)db.cars[i]=x;else db.cars.push(x);resetForm('carForm');save()});
+document.getElementById('driverForm').addEventListener('submit',e=>{e.preventDefault();let id=driverId.value,x={id:id||uid(),name:driverName.value.trim(),phone:driverPhone.value.trim(),notes:driverNotes.value.trim()},i=db.drivers.findIndex(a=>a.id===id);if(i>=0)db.drivers[i]=x;else db.drivers.push(x);resetForm('driverForm');save()});
+document.getElementById('expenseForm').addEventListener('submit',e=>{e.preventDefault();db.expenses.push({id:uid(),date:expDate.value,car:expCar.value,type:expType.value,amount:Number(expAmount.value),odo:expOdo.value,note:expNote.value});resetForm('expenseForm');expDate.value=dateToday();save()});
+document.getElementById('maintForm').addEventListener('submit',e=>{e.preventDefault();db.maintenance.push({id:uid(),date:maintDate.value,car:maintCar.value,type:maintType.value,cost:Number(maintCost.value||0),odo:maintOdo.value,note:maintNote.value});resetForm('maintForm');maintDate.value=dateToday();save()});
+document.getElementById('oilForm').addEventListener('submit',e=>{e.preventDefault();db.oil.push({id:uid(),car:oilCar.value,date:oilDate.value,odo:Number(oilOdo.value),next:Number(oilNext.value),cost:Number(oilCost.value||0),note:oilNote.value});resetForm('oilForm');oilDate.value=dateToday();save()});
+function editItem(type,id){let x=db[type].find(a=>a.id===id);if(!x)return;let map={cars:['carId','carPlate','carModel','carDriver','carOdometer'],drivers:['driverId','driverName','driverPhone','driverNotes']};if(map[type]){map[type].forEach((k,i)=>document.getElementById(k).value=x[Object.keys(x)[i]]??'');document.querySelector(`[data-tab="${type}"]`).click();return}alert('تعديل السجلات المالية أو الصيانة: احذف السجل وأعد إدخاله بالقيمة الصحيحة.')}
+function delItem(type,id){if(!confirm('هل تريد حذف هذا السجل؟'))return;db[type]=db[type].filter(x=>x.id!==id);save()}
+function renderReport(){let from=reportFrom.value,to=reportTo.value,car=reportCar.value;let a=db.expenses.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to)&&(!car||x.car===car));let total=a.reduce((s,x)=>s+Number(x.amount||0),0);let by={};a.forEach(x=>by[x.car]=(by[x.car]||0)+Number(x.amount||0));document.getElementById('reportResult').innerHTML=`<h3>الإجمالي: ${money(total)}</h3>`+table(['السيارة','إجمالي المصروفات'],Object.entries(by).map(([id,n])=>`<tr><td>${esc(carName(id))}</td><td>${money(n)}</td></tr>`))+table(['التاريخ','السيارة','النوع','المبلغ','التفاصيل'],a.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(carName(x.car))}</td><td>${esc(x.type)}</td><td>${money(x.amount)}</td><td>${esc(x.note)}</td></tr>`))}
+function exportCSV(){let rows=[['التاريخ','السيارة','النوع','المبلغ','العداد','التفاصيل'],...db.expenses.map(x=>[x.date,carName(x.car),x.type,x.amount,x.odo,x.note])];let csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='مصروفات_الأسطول.csv';a.click();URL.revokeObjectURL(a.href)}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='نسخة_احتياطية_الأسطول.json';a.click();URL.revokeObjectURL(a.href)}
+function restore(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.cars||!x.expenses)throw 0;if(confirm('سيتم استبدال البيانات الحالية بالنسخة المختارة. متابعة؟')){db=x;save();alert('تمت استعادة النسخة.')}}catch(_){alert('الملف غير صالح.')}e.target.value=''};r.readAsText(f)}
+['expDate','maintDate','oilDate'].forEach(id=>document.getElementById(id).value=dateToday());
+renderAll();
+</script>
+</body></html>
